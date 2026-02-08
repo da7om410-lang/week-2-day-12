@@ -1,0 +1,51 @@
+import pandas as pd
+import re
+
+# Load data
+df = pd.read_csv("/mnt/data/day12_users.csv")
+
+# 1) Clean city strings + map synonyms
+def standardize_city(df):
+    city_map = {
+        "ny": "new york",
+        "new york city": "new york",
+        "nyc": "new york",
+        "sf": "san francisco",
+        "san fran": "san francisco",
+        "sfo": "san francisco",
+        "la": "los angeles",
+        "l.a": "los angeles"
+    }
+
+    def clean_city(x):
+        if pd.isna(x):
+            return x
+        x = x.strip().lower()
+        x = re.sub(r"[^\w\s]", "", x)  # remove punctuation
+        return city_map.get(x, x)
+
+    df["city_clean"] = df["city"].apply(clean_city)
+    return df
+
+# 2) Parse mixed-format timestamps and localize to UTC
+def parse_and_localize(df):
+    df["timestamp_clean"] = pd.to_datetime(
+        df["timestamp"],
+        errors="coerce",
+        infer_datetime_format=True
+    )
+
+    # إذا لم تكن مرفقة بمنطقة زمنية → UTC
+    if df["timestamp_clean"].dt.tz is None:
+        df["timestamp_clean"] = df["timestamp_clean"].dt.tz_localize("UTC")
+    else:
+        df["timestamp_clean"] = df["timestamp_clean"].dt.tz_convert("UTC")
+
+    return df
+
+# Apply cleaning steps
+df = standardize_city(df)
+df = parse_and_localize(df)
+
+# 3) Print cleaned columns for inspection
+print(df[["city", "city_clean", "timestamp", "timestamp_clean"]])
